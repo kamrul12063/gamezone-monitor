@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Zone Monitor</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2433; --muted:#6b7280; --line:#e5e7eb;
+          --play:#16a34a; --idle:#d97706; --off:#9ca3af; --bad:#dc2626; --accent:#1f4e78; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f141b; --card:#18202b; --ink:#e6e9ef; --muted:#9aa4b2; --line:#2a3442; } }
+  * { box-sizing:border-box } body { margin:0; font:15px/1.45 system-ui,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink) }
+  header { padding:18px 16px; max-width:1100px; margin:auto; display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px }
+  h1 { font-size:20px; margin:0 } .muted { color:var(--muted); font-size:13px }
+  main { max-width:1100px; margin:auto; padding:0 16px 40px; display:grid; gap:16px }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:12px }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px }
+  .state { font-weight:700; font-size:18px } .PLAYING{color:var(--play)} .IDLE{color:var(--idle)} .OFF,.UNKNOWN{color:var(--off)}
+  .alert { color:var(--bad); font-size:13px; margin-top:6px }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px }
+  .kpi b { display:block; font-size:24px } table { width:100%; border-collapse:collapse; font-size:14px }
+  th,td { text-align:right; padding:8px 6px; border-bottom:1px solid var(--line) } th:first-child,td:first-child { text-align:left }
+  .loss { color:var(--bad); font-weight:600 } .wrap { overflow-x:auto }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎮 Game Zone Monitor</h1>
+  <span class="muted" id="stamp"></span>
+</header>
+<main>
+  <section class="grid" id="status"></section>
+  <section class="kpis">
+    <div class="card kpi"><span class="muted">Real play time</span><b id="kPlayed">–</b></div>
+    <div class="card kpi"><span class="muted">Billed time</span><b id="kBilled">–</b></div>
+    <div class="card kpi"><span class="muted">Unbilled play</span><b class="loss" id="kLost">–</b></div>
+    <div class="card kpi"><span class="muted">Estimated loss</span><b class="loss" id="kLoss">–</b></div>
+  </section>
+  <section class="card"><h3 style="margin-top:0">Billed vs. real play (minutes)</h3><canvas id="cmp" height="110"></canvas></section>
+  <section class="card"><h3 style="margin-top:0">Busy hours (all consoles)</h3><canvas id="hours" height="90"></canvas></section>
+  <section class="card wrap"><table id="tbl"></table></section>
+</main>
+<script>
+const qs = new URLSearchParams(location.search), at = qs.get("at");
+const fmt = m => `${Math.floor(m/60)}h ${String(m%60).padStart(2,"0")}m`;
+let charts = {};
+async function load() {
+  const day = at ? at.slice(0,10) : "";
+  const [status, report] = await Promise.all([
+    fetch("/api/status" + (at ? `?now=${at}` : "")).then(r => r.json()),
+    fetch("/api/report" + (day ? `?day=${day}` : "")).then(r => r.json())]);
+  document.getElementById("stamp").textContent = `Day ${report.day} · rate ${report.rate_per_hour} BDT/h` + (at ? ` · demo time ${at.slice(11,16)}` : "");
+  document.getElementById("status").innerHTML = status.map(s => `
+    <div class="card"><div class="muted">${s.console}</div>
+      <div class="state ${s.state}">${s.state}</div>
+      <div class="muted">${s.watts ?? "–"} W · ${s.session_open ? "session open" : "no session"}</div>
+      ${s.alerts.map(a => `<div class="alert">⚠ ${a.split(": ")[1]}</div>`).join("")}</div>`).join("");
+  const c = report.consoles, sum = k => c.reduce((a, x) => a + x[k], 0);
+  kPlayed.textContent = fmt(sum("played_min")); kBilled.textContent = fmt(sum("billed_min"));
+  kLost.textContent = fmt(sum("unbilled_min")); kLoss.textContent = `${sum("estimated_loss").toLocaleString()} BDT`;
+  tbl.innerHTML = `<tr><th>Console</th><th>Played</th><th>Billed</th><th>Unbilled</th><th>Billed amount</th><th>Est. loss</th></tr>` +
+    c.map(x => `<tr><td>${x.console}</td><td>${fmt(x.played_min)}</td><td>${fmt(x.billed_min)}</td>
+      <td class="${x.unbilled_min ? "loss" : ""}">${fmt(x.unbilled_min)}</td><td>${x.billed_amount.toLocaleString()}</td>
+      <td class="${x.estimated_loss ? "loss" : ""}">${x.estimated_loss.toLocaleString()} BDT</td></tr>`).join("");
+  const css = getComputedStyle(document.documentElement), col = v => css.getPropertyValue(v).trim();
+  Object.values(charts).forEach(ch => ch.destroy());
+  charts.cmp = new Chart(cmp, { type:"bar", data:{ labels:c.map(x=>x.console), datasets:[
+      {label:"Real play", data:c.map(x=>x.played_min), backgroundColor:col("--accent")},
+      {label:"Billed", data:c.map(x=>x.billed_min), backgroundColor:col("--off")},
+      {label:"Unbilled", data:c.map(x=>x.unbilled_min), backgroundColor:col("--bad")}]},
+    options:{ animation:false, plugins:{legend:{labels:{color:col("--ink")}}}, scales:{x:{ticks:{color:col("--muted")}}, y:{ticks:{color:col("--muted")}}}}});
+  const hrs = [...Array(24).keys()];
+  charts.hours = new Chart(hours, { type:"line", data:{ labels:hrs.map(h=>`${h}:00`), datasets:[
+      {label:"Playing minutes", data:hrs.map(h=>c.reduce((a,x)=>a+x.hourly_play[h],0)), borderColor:col("--play"), tension:.3, fill:false}]},
+    options:{ animation:false, plugins:{legend:{display:false}}, scales:{x:{ticks:{color:col("--muted")}}, y:{ticks:{color:col("--muted")}}}}});
+}
+load(); setInterval(load, 60000);
+</script>
+</body>
+</html>
