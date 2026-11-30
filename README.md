@@ -71,3 +71,8 @@ ESP32 dev board + PZEM-004T v3 (with current coil) + 5 V supply. Firmware:
 - Telegram / WhatsApp alerts to the owner
 - Staff mobile page for start/stop sessions
 - Same idea for PC cafés, VR, AC rooms, or factory machines (OEE)
+
+## WordPress backend
+
+Prefer WordPress? The [gamezone-monitor-wp](https://github.com/kamrul12063/gamezone-monitor-wp)
+plugin gives the same dashboard, staff sessions and REST endpoint for the ESP32 sensors.

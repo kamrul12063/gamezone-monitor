@@ -11,7 +11,9 @@
 
 const char* WIFI_SSID   = "YOUR_WIFI";
 const char* WIFI_PASS   = "YOUR_PASSWORD";
-const char* API_URL     = "http://192.0.2.10:8000/api/readings";   // your server
+// FastAPI server:      http://<server>:8000/api/readings
+// WordPress plugin:    https://<your-site>/wp-json/gamezone/v1/readings
+const char* API_URL     = "http://192.0.2.10:8000/api/readings";
 const char* DEVICE_KEY  = "change-me";                              // same as DEVICE_KEY on server
 const char* CONSOLE_ID  = "PS5-1";
 const unsigned long INTERVAL_MS = 60UL * 1000UL;
@@ -43,6 +45,7 @@ void loop() {
   HTTPClient http;
   http.begin(API_URL);
   http.addHeader("Content-Type", "application/json");
+  http.addHeader("X-Device-Key", DEVICE_KEY);   // used by the WordPress plugin
   String body = String("{\"console\":\"") + CONSOLE_ID + "\",\"watts\":" + String(watts, 1) +
                 ",\"key\":\"" + DEVICE_KEY + "\"}";
   int code = http.POST(body);
