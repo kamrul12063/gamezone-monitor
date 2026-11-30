@@ -25,6 +25,12 @@ def test_unbilled_minutes():
     assert unbilled_minutes(readings, sessions, t0 + timedelta(hours=2)) == 15
 
 
+def test_open_session_covers_current_minute():
+    t0 = DAY.replace(hour=12)
+    assert Session("PS5-4", t0, None).covers(t0 + timedelta(minutes=10), t0 + timedelta(minutes=10))
+    assert not Session("PS5-4", t0, t0 + timedelta(minutes=10)).covers(t0 + timedelta(minutes=10), t0 + timedelta(hours=1))
+
+
 def test_alert_for_play_without_session_and_offline_sensor():
     now = DAY.replace(hour=20)
     readings = [(now - timedelta(minutes=i), 190) for i in range(10, 0, -1)]

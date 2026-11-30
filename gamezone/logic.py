@@ -33,7 +33,9 @@ class Session:
     amount: float = 0.0
 
     def covers(self, ts: datetime, now: datetime) -> bool:
-        return self.start <= ts < (self.end or now)
+        if self.end is None:                       # open session: start .. now (inclusive)
+            return self.start <= ts <= now
+        return self.start <= ts < self.end
 
 
 def play_minutes(readings: list[tuple[datetime, float]]) -> int:
