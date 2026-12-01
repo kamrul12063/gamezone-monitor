@@ -1,5 +1,7 @@
 # Game Zone Monitor 🎮
 
+[![tests](https://github.com/kamrul12063/gamezone-monitor/actions/workflows/tests.yml/badge.svg)](https://github.com/kamrul12063/gamezone-monitor/actions/workflows/tests.yml) ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?logo=python&logoColor=white) ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
+
 Game zone owners rent consoles by the hour, but they can't be there all day.
 A console plays for **6 hours**, the staff records **5 hours**, and one hour of
 rent disappears.
