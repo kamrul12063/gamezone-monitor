@@ -51,6 +51,22 @@ python -m pytest
 Demo scenarios: PS5-1 honest · PS5-2 **1 hour not billed** · PS5-3 **late play
 with no session** · PS5-4 mostly idle · PS5-5 **sensor unplugged** for 2 hours.
 
+## Run with Docker
+
+```bash
+docker build -t gamezone-monitor .
+docker run -d --name gamezone -p 8000:8000 -e SEED_DEMO=1 -v gamezone-data:/data gamezone-monitor
+# open http://127.0.0.1:8000/docs  (API)  or  http://127.0.0.1:8000/  (dashboard)
+docker logs gamezone
+docker stop gamezone && docker rm gamezone
+```
+
+- Small `python:3.12-slim` image with only FastAPI and uvicorn; tests and docs stay out (`.dockerignore`).
+- Runs as a non-root user; the SQLite database lives in the `gamezone-data` volume, so data survives restarts.
+- Settings come from environment variables: `GAMEZONE_DB`, `DEVICE_KEY`, `RATE_PER_HOUR`. Set your own `DEVICE_KEY` in production.
+- `SEED_DEMO=1` fills the database with one simulated day (today) before the API starts.
+- A `HEALTHCHECK` calls `/api/status`, so `docker ps` shows `healthy`.
+
 ## API
 
 | Method | Path | Body |
